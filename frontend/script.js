@@ -1,4 +1,7 @@
-const API_BASE = "https://reqsense-web.onrender.com";
+const API_BASE = "[https://reqsense-web.onrender.com](https://reqsense-web.onrender.com)";
+
+// Her cihaz/tarayıcı sekmesi için benzersiz oturum kimliği
+const SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
 const fileInput = document.getElementById("file-input");
 const fileLabel = document.getElementById("file-label");
@@ -48,9 +51,9 @@ uploadBtn.addEventListener("click", async () => {
 
   const formData = new FormData();
   for (const file of fileInput.files) {
-    // Backend 'files' (çoğul) bekliyor
     formData.append("files", file);
   }
+  formData.append("session_id", SESSION_ID);
 
   uploadBtn.disabled = true;
   statusBadge.textContent = "Yükleniyor...";
@@ -92,8 +95,7 @@ async function sendQuestion(question) {
     const res = await fetch(`${API_BASE}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // Backend 'query' alanı bekliyor
-      body: JSON.stringify({ query: q, history: "" }),
+      body: JSON.stringify({ query: q, history: "", session_id: SESSION_ID }),
     });
     const data = await res.json().catch(() => ({}));
 
@@ -110,20 +112,16 @@ async function sendQuestion(question) {
   }
 }
 
-async function runQuickEndpoint(endpoint, label, payload = null) {
+async function runQuickEndpoint(endpoint, label, payload = {}) {
   addMessage(label, "user");
   const thinking = addMessage(`${label} çalışıyor, lütfen bekleyin...`, "bot");
 
   try {
-    const options = {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-    };
-    if (payload) {
-      options.body = JSON.stringify(payload);
-    }
-
-    const res = await fetch(`${API_BASE}${endpoint}`, options);
+      body: JSON.stringify({ ...payload, session_id: SESSION_ID }),
+    });
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
