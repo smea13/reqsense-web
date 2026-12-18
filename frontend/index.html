@@ -35,28 +35,28 @@
         <div class="step">
           <span class="step-num">2</span>
           <div>
-            <strong>Analiz veya Soru Seç</strong>
-            <p>Belge hakkında soru sorun veya kalite/test analiz butonlarından birine basın.</p>
+            <strong>Sekme / Analiz Seç</strong>
+            <p>Soru-cevap yapın veya soldaki analiz ekranları arasında geçiş yapın.</p>
           </div>
         </div>
         <div class="step">
           <span class="step-num">3</span>
           <div>
-            <strong>Sonucu İncele</strong>
-            <p>İlk işlemde ücretsiz sunucunun uyanması 30–50 sn sürebilir, sonrası hızlıdır.</p>
+            <strong>Sonuçları Kaybetmeden İncele</strong>
+            <p>Her ekranın sonucu ayrı tutulur; sekmeler arası geçince silinmez.</p>
           </div>
         </div>
       </div>
     </section>
 
     <div class="workspace">
-      <!-- Sol Panel: Belge Yükleme -->
+      <!-- Sol Panel: Belge Yükleme ve Ekran Seçimi -->
       <section class="card upload-card">
         <h2>1. Belge Yükleme</h2>
         <p class="hint">Desteklenen formatlar: <strong>.pdf</strong>, <strong>.docx</strong></p>
 
         <label class="file-drop" for="file-input">
-          <input type="file" id="file-input" accept=".pdf,.docx" />
+          <input type="file" id="file-input" accept=".pdf,.docx" multiple />
           <span id="file-label">📁 Belge seçmek için dokunun veya sürükleyin</span>
         </label>
 
@@ -68,40 +68,85 @@
 
         <hr class="divider" />
 
-        <h3>Hızlı Analiz Araçları</h3>
+        <h3>2. Ekranlar &amp; Analiz Araçları</h3>
         <div class="quick-actions">
-          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki gereksinimleri IEEE 830 kalite kriterlerine göre değerlendir ve eksik veya belirsiz noktaları listele.">
+          <button class="btn btn-nav active" data-tab="qa" type="button">
+            💬 Soru-Cevap (Sohbet)
+          </button>
+          <button class="btn btn-nav" data-tab="ieee830" data-endpoint="/ieee830" type="button">
             ✅ IEEE 830 Kalite Kontrolü
           </button>
-          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki gereksinimler arasında izlenebilirlik (traceability) boşluklarını ve çelişkileri tespit et.">
+          <button class="btn btn-nav" data-tab="analyze" data-endpoint="/analyze" type="button">
             🔗 İzlenebilirlik &amp; Boşluk Analizi
           </button>
-          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki ana fonksiyonel gereksinimler için Given-When-Then (Gherkin / BDD) test senaryoları yaz.">
+          <button class="btn btn-nav" data-tab="bdd" data-endpoint="/bdd" type="button">
             🧪 Gherkin / BDD Senaryoları
           </button>
         </div>
       </section>
 
-      <!-- Sağ Panel: Soru-Cevap ve Çıktı -->
+      <!-- Sağ Panel: Ayrı Ekranlar (Sekmeler) -->
       <section class="card qa-card">
-        <h2>2. Soru Sor ve Sonucu Gör</h2>
-        <div id="chat-box" class="chat-box">
-          <div class="msg msg-bot">
-            Merhaba! Önce sol taraftan (telefonda üst taraftan) bir <strong>PDF</strong> veya <strong>DOCX</strong> doküman yükleyin, ardından aşağıya sorunuzu yazıp gönderin.
+        <!-- Ekran 1: Soru-Cevap -->
+        <div id="tab-qa" class="tab-panel active">
+          <h2>💬 Soru Sor ve Sonucu Gör</h2>
+          <div id="chat-box" class="chat-box">
+            <div class="msg msg-bot">
+              Merhaba! Önce sol taraftan (telefonda üst taraftan) bir <strong>PDF</strong> veya <strong>DOCX</strong> doküman yükleyin, ardından aşağıya sorunuzu yazıp gönderin.
+            </div>
+          </div>
+
+          <form id="ask-form" class="ask-form">
+            <textarea
+              id="question-input"
+              rows="2"
+              placeholder="Örn: Sistemde kimlik doğrulama ile ilgili hangi gereksinimler var?"
+              required
+            ></textarea>
+            <button id="ask-btn" class="btn btn-primary" type="submit">
+              Gönder
+            </button>
+          </form>
+        </div>
+
+        <!-- Ekran 2: IEEE 830 -->
+        <div id="tab-ieee830" class="tab-panel">
+          <div class="panel-header">
+            <h2>✅ IEEE 830 Kalite Kontrolü</h2>
+            <button class="btn btn-small btn-rerun" data-endpoint="/ieee830" data-tab="ieee830" type="button">
+              Yeniden Çalıştır
+            </button>
+          </div>
+          <div id="result-ieee830" class="result-box">
+            Henüz analiz çalıştırılmadı. Belge yükledikten sonra soldan bu sekmeye tıkladığınızda veya yukarıdaki "Yeniden Çalıştır" butonuna bastığınızda sonuç burada görünecektir.
           </div>
         </div>
 
-        <form id="ask-form" class="ask-form">
-          <textarea
-            id="question-input"
-            rows="2"
-            placeholder="Örn: Sistemde kimlik doğrulama ile ilgili hangi gereksinimler var?"
-            required
-          ></textarea>
-          <button id="ask-btn" class="btn btn-primary" type="submit">
-            Gönder
-          </button>
-        </form>
+        <!-- Ekran 3: İzlenebilirlik -->
+        <div id="tab-analyze" class="tab-panel">
+          <div class="panel-header">
+            <h2>🔗 İzlenebilirlik &amp; Boşluk Analizi</h2>
+            <button class="btn btn-small btn-rerun" data-endpoint="/analyze" data-tab="analyze" type="button">
+              Yeniden Çalıştır
+            </button>
+          </div>
+          <div id="result-analyze" class="result-box">
+            Henüz analiz çalıştırılmadı. Belge yükledikten sonra sonuç burada görünecektir.
+          </div>
+        </div>
+
+        <!-- Ekran 4: Gherkin / BDD -->
+        <div id="tab-bdd" class="tab-panel">
+          <div class="panel-header">
+            <h2>🧪 Gherkin / BDD Senaryoları</h2>
+            <button class="btn btn-small btn-rerun" data-endpoint="/bdd" data-tab="bdd" type="button">
+              Yeniden Çalıştır
+            </button>
+          </div>
+          <div id="result-bdd" class="result-box">
+            Henüz analiz çalıştırılmadı. Belge yükledikten sonra test senaryoları burada görünecektir.
+          </div>
+        </div>
       </section>
     </div>
   </main>
