@@ -104,15 +104,30 @@ html, body {
   font-weight: 600;
 }
 
-.upload-box {
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+.file-drop {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 16px 12px;
+  background: rgba(15, 23, 42, 0.6);
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+  word-break: break-word;
 }
 
+.file-drop:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.file-drop input[type="file"] {
+  display: none;
+}
 .upload-title {
   font-size: 0.9rem;
   font-weight: 600;
