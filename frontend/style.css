@@ -266,3 +266,101 @@ th, td {
   text-align: left;
 }
 th { background: var(--bg-card); color: #a5b4fc; }
+
+/* === MOBİL UYUMLULUK (RESPONSIVE) === */
+@media (max-width: 768px) {
+  body {
+    font-size: 15px;
+    overflow-x: hidden;
+  }
+
+  /* Yan yana duran panelleri ve kartları alt alta al */
+  .container,
+  .main-layout,
+  .grid,
+  .row,
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 12px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Yan menü varsa tam genişlik yap */
+  aside,
+  .sidebar,
+  .panel,
+  .card {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  /* Buton ve input'lar parmakla rahat basılsın */
+  button,
+  .btn,
+  input[type="text"],
+  input[type="file"],
+  textarea,
+  select {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px; /* iOS Safari'nin otomatik zoom yapmasını engeller */
+    box-sizing: border-box;
+  }
+
+  /* Uzun tablolar ekranı taşırmasın, yana kaydırılabilsin */
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Yeni eklenen ilk giriş (rehber) kartları mobilde tek sütun */
+  .onboarding-steps {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* === İLK GİRİŞ REHBERİ (ONBOARDING) === */
+.onboarding-banner {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.onboarding-banner h2 {
+  margin: 0 0 6px 0;
+  font-size: 1.2rem;
+}
+
+.onboarding-banner p {
+  margin: 0 0 14px 0;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.onboarding-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.step-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 0.9rem;
+}
+
+.step-card strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #0f172a;
+}
