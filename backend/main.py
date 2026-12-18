@@ -1,282 +1,163 @@
-import os
-import re
-import io
-import json
-import time
-import uuid
-import docx
-import pymupdf
-from typing import List, Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from rank_bm25 import BM25Okapi
-from dotenv import load_dotenv
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import Chroma
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+const API_BASE = "[https://reqsense-web.onrender.com](https://reqsense-web.onrender.com)";
 
-load_dotenv()
+// Her cihaz/tarayıcı sekmesi için benzersiz oturum kimliği
+const SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
-if not os.getenv("GOOGLE_API_KEY"):
-    raise RuntimeError("GOOGLE_API_KEY bulunamadı! backend/.env dosyasını kontrol edin.")
+const fileInput = document.getElementById("file-input");
+const fileLabel = document.getElementById("file-label");
+const uploadBtn = document.getElementById("upload-btn");
+const uploadStatus = document.getElementById("upload-status");
+const statusBadge = document.getElementById("status-badge");
+const chatBox = document.getElementById("chat-box");
+const askForm = document.getElementById("ask-form");
+const questionInput = document.getElementById("question-input");
+const askBtn = document.getElementById("ask-btn");
+const quickBtns = document.querySelectorAll(".quick-btn");
 
-app = FastAPI(title="ReqSense Studio API", version="1.0.0")
-
-# Frontend'in (HTML/JS) backend ile sorunsuz konuşması için CORS izni
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
-llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.1)
-
-# Bellek içi aktif oturum deposu (Veritabanı gerektirmeden hızlı demo için)
-SESSION = {
-    "vectorstore": None,
-    "raw_chunks": [],
-    "raw_metadatas": [],
-    "full_text": "",
-    "file_names": [],
-    "metrics": {},
-    "analysis_data": None
+function showStatus(text, type = "info") {
+  uploadStatus.textContent = text;
+  uploadStatus.className = `status-box ${type}`;
 }
 
-# ==============================================================================
-# YARDIMCI FONKSİYONLAR
-# ==============================================================================
-def clean_response(content):
-    if isinstance(content, list):
-        return "".join([part.get("text", "") for part in content if isinstance(part, dict)])
-    return str(content)
+function addMessage(text, sender = "bot") {
+  const div = document.createElement("div");
+  div.className = `msg msg-${sender}`;
+  div.textContent = text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  return div;
+}
 
-def extract_pages_from_bytes(file_bytes: bytes, filename: str):
-    name = filename.lower()
-    pages = []
-    if name.endswith(".pdf"):
-        doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-        for i in range(len(doc)):
-            text = doc[i].get_text("text")
-            if text.strip():
-                pages.append({"page": i + 1, "text": text, "source": filename})
-    elif name.endswith(".docx"):
-        doc = docx.Document(io.BytesIO(file_bytes))
-        full_paras = [p.text for p in doc.paragraphs if p.text.strip()]
-        for table in doc.tables:
-            for row in table.rows:
-                row_text = " | ".join([c.text.strip() for c in row.cells if c.text.strip()])
-                if row_text:
-                    full_paras.append(row_text)
-        step = 25
-        for i in range(0, len(full_paras), step):
-            part = "\n".join(full_paras[i:i + step])
-            if part.strip():
-                pages.append({"page": (i // step) + 1, "text": part, "source": filename})
-    return pages
+function formatError(data, status) {
+  if (!data) return `Sunucu hatası (${status})`;
+  if (typeof data.detail === "string") return data.detail;
+  return JSON.stringify(data.detail || data);
+}
 
-def smart_heading_chunker(text: str, fallback_size=1200):
-    pattern = r'(?=\n(?:BÖLÜM\s+\d+|MADDE\s+\d+|UR-\d+|SR-\d+|TEST-\d+|EKRAN-\d+|\d+\.\d+))'
-    sections = re.split(pattern, text)
-    raw_chunks = []
-    splitter = RecursiveCharacterTextSplitter(chunk_size=fallback_size, chunk_overlap=150)
-    for sec in sections:
-        sec = sec.strip()
-        if not sec:
-            continue
-        if len(sec) <= fallback_size:
-            raw_chunks.append(sec)
-        else:
-            raw_chunks.extend(splitter.split_text(sec))
-    
-    merged, buf = [], ""
-    for ch in raw_chunks:
-        if len(buf) + len(ch) < 900:
-            buf = (buf + "\n" + ch).strip()
-        else:
-            if buf:
-                merged.append(buf)
-            buf = ch
-    if buf:
-        merged.append(buf)
-    return merged if merged else splitter.split_text(text)
+fileInput.addEventListener("change", () => {
+  if (fileInput.files && fileInput.files.length > 0) {
+    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
+    fileLabel.textContent = `📄 Seçilen: ${names}`;
+  } else {
+    fileLabel.textContent = "📁 Belge seçmek için dokunun veya sürükleyin";
+  }
+});
 
-def hybrid_search(query: str, k=4):
-    vs = SESSION["vectorstore"]
-    raw_chunks = SESSION["raw_chunks"]
-    raw_metas = SESSION["raw_metadatas"]
-    
-    vector_docs = vs.similarity_search(query, k=k)
-    tokenized_corpus = [doc.lower().split() for doc in raw_chunks]
-    bm25 = BM25Okapi(tokenized_corpus)
-    scores = bm25.get_scores(query.lower().split())
-    top_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:k]
-    
-    combined, seen = [], set()
-    for d in vector_docs:
-        if d.page_content not in seen:
-            combined.append({"content": d.page_content, "metadata": d.metadata, "method": "Vektör"})
-            seen.add(d.page_content)
-    for idx in top_idx:
-        if scores[idx] > 0 and raw_chunks[idx] not in seen:
-            combined.append({"content": raw_chunks[idx], "metadata": raw_metas[idx], "method": "BM25"})
-            seen.add(raw_chunks[idx])
-    return combined[:k + 2]
+uploadBtn.addEventListener("click", async () => {
+  if (!fileInput.files || fileInput.files.length === 0) {
+    showStatus("Lütfen önce bir PDF veya DOCX dosyası seçin.", "error");
+    return;
+  }
 
-# ==============================================================================
-# API ENDPOINT'LERİ
-# ==============================================================================
-@app.get("/")
-def health_check():
-    return {
-        "status": "online",
-        "ready": SESSION["vectorstore"] is not None,
-        "files": SESSION["file_names"]
+  const formData = new FormData();
+  for (const file of fileInput.files) {
+    formData.append("files", file);
+  }
+  formData.append("session_id", SESSION_ID);
+
+  uploadBtn.disabled = true;
+  statusBadge.textContent = "Yükleniyor...";
+  showStatus("Belge yükleniyor ve indeksleniyor... İlk işlemde sunucunun uyanması 30–50 sn sürebilir.", "info");
+
+  try {
+    const res = await fetch(`${API_BASE}/upload`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      throw new Error(formatError(data, res.status));
     }
 
-@app.post("/upload")
-async def upload_documents(files: List[UploadFile] = File(...)):
-    start_t = time.time()
-    all_texts, all_metas = [], []
-    full_text = ""
-    file_names = []
+    const count = data.metrics?.chunks ? ` (${data.metrics.chunks} parça)` : "";
+    showStatus(`${data.message || "Belgeler başarıyla indekslendi."}${count}`, "success");
+    statusBadge.textContent = "Belge Hazır";
+    addMessage(`"${data.files.join(", ")}" yüklendi ve indekslendi. Artık soru sorabilir veya soldaki analiz butonlarını kullanabilirsiniz.`, "bot");
+  } catch (err) {
+    showStatus(`Yükleme hatası: ${err.message}`, "error");
+    statusBadge.textContent = "Hata";
+  } finally {
+    uploadBtn.disabled = false;
+  }
+});
 
-    for f in files:
-        content = await f.read()
-        file_names.append(f.filename)
-        pages = extract_pages_from_bytes(content, f.filename)
-        for p in pages:
-            full_text += f"\n--- [Belge: {p['source']} | Sayfa: {p['page']}] ---\n{p['text']}"
-            for chunk in smart_heading_chunker(p["text"]):
-                all_texts.append(chunk)
-                all_metas.append({"source": p["source"], "page": p["page"]})
+async function sendQuestion(question) {
+  const q = question.trim();
+  if (!q) return;
 
-    if not all_texts:
-        raise HTTPException(status_code=400, detail="Belgelerden metin çıkarılamadı.")
+  addMessage(q, "user");
+  questionInput.value = "";
+  askBtn.disabled = true;
+  const thinking = addMessage("Analiz ediliyor, lütfen bekleyin...", "bot");
 
-    # 429 Kota Korumalı Batch İndeksleme
-    vs = Chroma(embedding_function=embeddings, collection_name=f"col_{uuid.uuid4().hex}")
-    batch_size = 40
-    for i in range(0, len(all_texts), batch_size):
-        b_texts = all_texts[i:i + batch_size]
-        b_metas = all_metas[i:i + batch_size]
-        for _ in range(4):
-            try:
-                vs.add_texts(texts=b_texts, metadatas=b_metas)
-                break
-            except Exception as e:
-                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                    time.sleep(12)
-                else:
-                    raise HTTPException(status_code=500, detail=str(e))
-        if i + batch_size < len(all_texts):
-            time.sleep(1.5)
+  try {
+    const res = await fetch(`${API_BASE}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q, history: "", session_id: SESSION_ID }),
+    });
+    const data = await res.json().catch(() => ({}));
 
-    elapsed = round(time.time() - start_t, 2)
-    SESSION.update({
-        "vectorstore": vs,
-        "raw_chunks": all_texts,
-        "raw_metadatas": all_metas,
-        "full_text": full_text,
-        "file_names": file_names,
-        "metrics": {"files": len(file_names), "chunks": len(all_texts), "index_time": elapsed},
-        "analysis_data": None
-    })
-    return {"message": "Belgeler başarıyla indekslendi.", "metrics": SESSION["metrics"], "files": file_names}
+    if (!res.ok) {
+      throw new Error(formatError(data, res.status));
+    }
 
-class AskRequest(BaseModel):
-    query: str
-    history: Optional[str] = ""
+    thinking.textContent = data.answer || JSON.stringify(data, null, 2);
+  } catch (err) {
+    thinking.textContent = `Hata: ${err.message}`;
+  } finally {
+    askBtn.disabled = false;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
 
-@app.post("/ask")
-def ask_question(req: AskRequest):
-    if not SESSION["vectorstore"]:
-        raise HTTPException(status_code=400, detail="Önce belge yüklemelisiniz.")
-    t0 = time.time()
-    search_q = f"{req.history} {req.query}".strip() if req.history else req.query
-    refs = hybrid_search(search_q)
-    context = "\n\n".join([f"[Kaynak: {r['metadata']['source']} - Sayfa {r['metadata']['page']}]\n{r['content']}" for r in refs])
-    prompt = f"""Sen uzman bir yazılım gereksinim analistisin. Sadece verilen belge parçalarına dayanarak soruyu net ve yapılandırılmış yanıtla.
-Bilgi belgelerde yoksa kesinlikle uydurma ve 'Bu bilgi yüklenen belgelerde yer almıyor' de.
-Cevabının sonunda kullandığın her bilginin belge adını ve sayfa numarasını referans göster.
+async function runQuickEndpoint(endpoint, label, payload = {}) {
+  addMessage(label, "user");
+  const thinking = addMessage(`${label} çalışıyor, lütfen bekleyin...`, "bot");
 
-Önceki Konuşma:
-{req.history or 'Yok'}
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, session_id: SESSION_ID }),
+    });
+    const data = await res.json().catch(() => ({}));
 
-Belgeler:
-{context}
+    if (!res.ok) {
+      throw new Error(formatError(data, res.status));
+    }
 
-Soru: {req.query}
-Cevap:"""
-    ans = clean_response(llm.invoke(prompt).content)
-    return {"answer": ans, "refs": refs, "elapsed": round(time.time() - t0, 2)}
+    if (endpoint === "/ieee830") {
+      thinking.textContent = data.report || JSON.stringify(data, null, 2);
+    } else if (endpoint === "/bdd") {
+      thinking.textContent = data.gherkin || JSON.stringify(data, null, 2);
+    } else {
+      thinking.textContent = JSON.stringify(data, null, 2);
+    }
+  } catch (err) {
+    thinking.textContent = `Hata: ${err.message}`;
+  } finally {
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
 
-@app.post("/analyze")
-def run_traceability():
-    if not SESSION["full_text"]:
-        raise HTTPException(status_code=400, detail="Önce belge yüklemelisiniz.")
-    prompt = f"""Aşağıdaki gereksinim belgesini analiz et ve SADECE geçerli bir JSON çıktısı döndür (başka hiçbir açıklama veya ```json etiketi yazma).
-JSON yapısı tam olarak şu anahtarlara sahip olmalı:
-{{
-  "matrix": [{{"Kullanici_Ihtiyaci": "UR-01...", "Sistem_Kurali": "SR-01...", "Ekran_Test": "EKRAN-01 / TEST-01", "Durum": "Tam Eşleşti / Eksik"}}],
-  "missing": [{{"Madde_Kodu": "UR-04", "Tur": "Unutulan İhtiyaç / Sahipsiz Kural", "Aciklama": "..."}}],
-  "conflicts": [{{"Ilgili_Maddeler": "...", "Uyari": "..."}}],
-  "graph": {{
-    "nodes": [{{"id": "UR-01", "type": "UR", "label": "Hesap Oluşturma", "status": "ok"}}],
-    "edges": [{{"from": "UR-01", "to": "SR-01"}}]
-  }}
-}}
-Belge:
-{SESSION['full_text'][:30000]}"""
-    raw = clean_response(llm.invoke(prompt).content).strip()
-    raw = re.sub(r"^```json|```$", "", raw, flags=re.MULTILINE).strip()
-    try:
-        data = json.loads(raw)
-        SESSION["analysis_data"] = data
-        return data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"JSON ayrıştırma hatası: {e}")
+askForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendQuestion(questionInput.value);
+});
 
-@app.post("/ieee830")
-def check_ieee830():
-    if not SESSION["full_text"]:
-        raise HTTPException(status_code=400, detail="Önce belge yüklemelisiniz.")
-    prompt = f"""Sen kıdemli bir yazılım kalite mühendisisin. Aşağıdaki gereksinim belgesini **IEEE 830** standartlarına göre denetle.
-Ölçülemez, muğlak veya test edilemez ifadeleri bul ve her biri için **Madde Kodu**, **Sorun** ve **Önerilen Ölçülebilir Yeni İfade** şeklinde rapor sun.
-Belge: {SESSION['full_text'][:25000]}"""
-    return {"report": clean_response(llm.invoke(prompt).content)}
-
-class BDDRequest(BaseModel):
-    target: Optional[str] = ""
-
-@app.post("/bdd")
-def generate_bdd(req: BDDRequest):
-    if not SESSION["full_text"]:
-        raise HTTPException(status_code=400, detail="Önce belge yüklemelisiniz.")
-    target_text = f"Sadece '{req.target}' maddesi için" if req.target.strip() else "Belgedeki ana sistem kuralları için"
-    prompt = f"""{target_text} Türkçe **Gherkin (BDD)** formatında (Özellik, Senaryo, Diyelim ki, Eğer, O zaman) pozitif ve negatif test senaryoları üret.
-Belge: {SESSION['full_text'][:25000]}"""
-    return {"gherkin": clean_response(llm.invoke(prompt).content)}
-
-@app.post("/diff")
-async def compare_versions(v2: UploadFile = File(...), v1: Optional[UploadFile] = File(None)):
-    v1_text = SESSION["full_text"]
-    if v1:
-        pages_v1 = extract_pages_from_bytes(await v1.read(), v1.filename)
-        v1_text = "\n".join([p["text"] for p in pages_v1])
-    if not v1_text:
-        raise HTTPException(status_code=400, detail="Karşılaştırılacak v1 belgesi bulunamadı.")
-    pages_v2 = extract_pages_from_bytes(await v2.read(), v2.filename)
-    v2_text = "\n".join([p["text"] for p in pages_v2])
-    prompt = f"""Eski (v1) ve Yeni (v2) şartname belgelerini karşılaştır ve 3 net başlıkta özetle:
-1. **Eklenen / Çıkarılan Maddeler**
-2. **Değişen Kurallar (Eski -> Yeni)**
-3. **Etkilenen Ekran ve Testler**
---- v1 ---
-{v1_text[:15000]}
---- v2 ---
-{v2_text[:15000]}"""
-    return {"diff": clean_response(llm.invoke(prompt).content)}
+quickBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const text = btn.textContent.trim();
+    if (text.includes("IEEE 830")) {
+      runQuickEndpoint("/ieee830", text);
+    } else if (text.includes("İzlenebilirlik")) {
+      runQuickEndpoint("/analyze", text);
+    } else if (text.includes("Gherkin")) {
+      runQuickEndpoint("/bdd", text, { target: "" });
+    } else {
+      sendQuestion(btn.dataset.prompt || text);
+    }
+  });
+});
