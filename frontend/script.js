@@ -1,31 +1,30 @@
 const API_BASE = "https://reqsense-web.onrender.com";
 
-// Her cihaz/tarayıcı sekmesi için benzersiz oturum kimliği
+// Her cihaz/sekme için benzersiz oturum kimliği
 const SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
+const navItems = document.querySelectorAll(".nav-item");
+const pages = document.querySelectorAll(".page");
 const fileInput = document.getElementById("file-input");
-const fileLabel = document.getElementById("file-label");
 const uploadBtn = document.getElementById("upload-btn");
 const uploadStatus = document.getElementById("upload-status");
-const statusBadge = document.getElementById("status-badge");
+const activePills = document.querySelectorAll(".active-file-pill");
+const activeNames = document.querySelectorAll(".active-file-name");
+
 const chatBox = document.getElementById("chat-box");
 const askForm = document.getElementById("ask-form");
 const questionInput = document.getElementById("question-input");
 const askBtn = document.getElementById("ask-btn");
-const navBtns = document.querySelectorAll(".btn-nav");
-const rerunBtns = document.querySelectorAll(".btn-rerun");
-const tabPanels = document.querySelectorAll(".tab-panel");
 
-// Hangi analizlerin daha önce çalıştırıldığını takip eder (tekrar geçince silinmesin, gereksiz istek atmasın)
-const loadedTabs = {
-  ieee830: false,
-  analyze: false,
-  bdd: false,
-};
+function formatError(data, status) {
+  if (!data) return `Sunucu hatası (${status})`;
+  if (typeof data.detail === "string") return data.detail;
+  return JSON.stringify(data.detail || data);
+}
 
-function showStatus(text, type = "info") {
-  uploadStatus.textContent = text;
-  uploadStatus.className = `status-box ${type}`;
+function setActiveFile(label) {
+  activeNames.forEach((el) => (el.textContent = label));
+  activePills.forEach((pill) => pill.classList.remove("hidden"));
 }
 
 function addMessage(text, sender = "bot") {
@@ -37,33 +36,20 @@ function addMessage(text, sender = "bot") {
   return div;
 }
 
-function formatError(data, status) {
-  if (!data) return `Sunucu hatası (${status})`;
-  if (typeof data.detail === "string") return data.detail;
-  return JSON.stringify(data.detail || data);
-}
-
-function switchTab(tabName) {
-  navBtns.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tabName);
+// Sayfa geçişi (içerikler silinmez, olduğu gibi kalır)
+navItems.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    navItems.forEach((b) => b.classList.toggle("active", b === btn));
+    pages.forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
   });
-  tabPanels.forEach((panel) => {
-    panel.classList.toggle("active", panel.id === `tab-${tabName}`);
-  });
-}
-
-fileInput.addEventListener("change", () => {
-  if (fileInput.files && fileInput.files.length > 0) {
-    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
-    fileLabel.textContent = `📄 Seçilen: ${names}`;
-  } else {
-    fileLabel.textContent = "📁 Belge seçmek için dokunun veya sürükleyin";
-  }
 });
 
+// Belge Yükleme
 uploadBtn.addEventListener("click", async () => {
   if (!fileInput.files || fileInput.files.length === 0) {
-    showStatus("Lütfen önce bir PDF veya DOCX dosyası seçin.", "error");
+    uploadStatus.textContent = "Lütfen önce PDF veya DOCX seçin.";
+    uploadStatus.className = "upload-status error";
     return;
   }
 
@@ -74,8 +60,8 @@ uploadBtn.addEventListener("click", async () => {
   formData.append("session_id", SESSION_ID);
 
   uploadBtn.disabled = true;
-  statusBadge.textContent = "Yükleniyor...";
-  showStatus("Belge yükleniyor ve indeksleniyor... İlk işlemde sunucunun uyanması 30–50 sn sürebilir.", "info");
+  uploadStatus.textContent = "Yükleniyor ve indeksleniyor...";
+  uploadStatus.className = "upload-status";
 
   try {
     const res = await fetch(`${API_BASE}/upload`, {
@@ -88,25 +74,24 @@ uploadBtn.addEventListener("click", async () => {
       throw new Error(formatError(data, res.status));
     }
 
-    // Yeni belge yüklendiğinde analiz sekmelerinin tekrar çalıştırılabilmesi için sıfırla
-    loadedTabs.ieee830 = false;
-    loadedTabs.analyze = false;
-    loadedTabs.bdd = false;
-
-    const count = data.metrics?.chunks ? ` (${data.metrics.chunks} parça)` : "";
-    showStatus(`${data.message || "Belgeler başarıyla indekslendi."}${count}`, "success");
-    statusBadge.textContent = "Belge Hazır";
-    addMessage(`"${data.files.join(", ")}" yüklendi ve indekslendi. Artık soru sorabilir veya soldaki analiz ekranlarını açabilirsiniz.`, "bot");
+    const label = data.files.join(", ");
+    setActiveFile(label);
+    const info = `${data.metrics?.files || 1} belge hazır (${data.metrics?.chunks || 0} parça, ${data.metrics?.index_time || 0} sn)`;
+    uploadStatus.textContent = `✅ ${info}`;
+    uploadStatus.className = "upload-status success";
+    addMessage(`"${label}" başarıyla indekslendi. Şimdi soru sorabilir veya soldaki analiz sayfalarını kullanabilirsiniz.`, "bot");
   } catch (err) {
-    showStatus(`Yükleme hatası: ${err.message}`, "error");
-    statusBadge.textContent = "Hata";
+    uploadStatus.textContent = `❌ Yükleme hatası: ${err.message}`;
+    uploadStatus.className = "upload-status error";
   } finally {
     uploadBtn.disabled = false;
   }
 });
 
-async function sendQuestion(question) {
-  const q = question.trim();
+// Soru-Cevap
+askForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = questionInput.value.trim();
   if (!q) return;
 
   addMessage(q, "user");
@@ -122,10 +107,7 @@ async function sendQuestion(question) {
     });
     const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      throw new Error(formatError(data, res.status));
-    }
-
+    if (!res.ok) throw new Error(formatError(data, res.status));
     thinking.textContent = data.answer || JSON.stringify(data, null, 2);
   } catch (err) {
     thinking.textContent = `Hata: ${err.message}`;
@@ -133,67 +115,84 @@ async function sendQuestion(question) {
     askBtn.disabled = false;
     chatBox.scrollTop = chatBox.scrollHeight;
   }
-}
+});
 
-async function runAnalysisTab(tabName, endpoint) {
-  const resultBox = document.getElementById(`result-${tabName}`);
-  if (!resultBox) return;
-
-  resultBox.textContent = "Analiz ediliyor, lütfen bekleyin...";
-
-  const payload = endpoint === "/bdd"
-    ? { target: "", session_id: SESSION_ID }
-    : { session_id: SESSION_ID };
-
+// İzlenebilirlik & Eksikler
+document.getElementById("btn-run-analyze").addEventListener("click", async () => {
+  const out = document.getElementById("result-analyze");
+  out.textContent = "İzlenebilirlik analizi çalışıyor...";
   try {
-    const res = await fetch(`${API_BASE}${endpoint}`, {
+    const res = await fetch(`${API_BASE}/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ session_id: SESSION_ID }),
     });
     const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      throw new Error(formatError(data, res.status));
-    }
-
-    if (endpoint === "/ieee830") {
-      resultBox.textContent = data.report || JSON.stringify(data, null, 2);
-    } else if (endpoint === "/bdd") {
-      resultBox.textContent = data.gherkin || JSON.stringify(data, null, 2);
-    } else {
-      resultBox.textContent = JSON.stringify(data, null, 2);
-    }
-
-    loadedTabs[tabName] = true;
+    if (!res.ok) throw new Error(formatError(data, res.status));
+    out.textContent = JSON.stringify(data, null, 2);
   } catch (err) {
-    resultBox.textContent = `Hata: ${err.message}`;
+    out.textContent = `Hata: ${err.message}`;
   }
-}
-
-askForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  sendQuestion(questionInput.value);
 });
 
-// Soldaki sekmelere tıklandığında ilgili ekranı aç, ilk kez açılıyorsa analizi başlat
-navBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const tabName = btn.dataset.tab;
-    const endpoint = btn.dataset.endpoint;
-    switchTab(tabName);
-
-    if (endpoint && !loadedTabs[tabName]) {
-      runAnalysisTab(tabName, endpoint);
-    }
-  });
+// IEEE 830
+document.getElementById("btn-run-ieee830").addEventListener("click", async () => {
+  const out = document.getElementById("result-ieee830");
+  out.textContent = "IEEE 830 denetimi çalışıyor...";
+  try {
+    const res = await fetch(`${API_BASE}/ieee830`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: SESSION_ID }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(formatError(data, res.status));
+    out.textContent = data.report || JSON.stringify(data, null, 2);
+  } catch (err) {
+    out.textContent = `Hata: ${err.message}`;
+  }
 });
 
-// "Yeniden Çalıştır" butonları
-rerunBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const tabName = btn.dataset.tab;
-    const endpoint = btn.dataset.endpoint;
-    runAnalysisTab(tabName, endpoint);
-  });
+// Gherkin / BDD
+document.getElementById("btn-run-bdd").addEventListener("click", async () => {
+  const out = document.getElementById("result-bdd");
+  const target = document.getElementById("bdd-target").value.trim();
+  out.textContent = "Gherkin senaryoları üretiliyor...";
+  try {
+    const res = await fetch(`${API_BASE}/bdd`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target, session_id: SESSION_ID }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(formatError(data, res.status));
+    out.textContent = data.gherkin || JSON.stringify(data, null, 2);
+  } catch (err) {
+    out.textContent = `Hata: ${err.message}`;
+  }
+});
+
+// Sürüm Kıyaslama
+document.getElementById("btn-run-diff").addEventListener("click", async () => {
+  const out = document.getElementById("result-diff");
+  const v2File = document.getElementById("diff-v2-input").files[0];
+  if (!v2File) {
+    out.textContent = "Lütfen karşılaştırılacak yeni sürüm (v2) belgesini seçin.";
+    return;
+  }
+  out.textContent = "Sürümler karşılaştırılıyor...";
+  try {
+    const formData = new FormData();
+    formData.append("v2", v2File);
+    formData.append("session_id", SESSION_ID);
+    const res = await fetch(`${API_BASE}/diff`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(formatError(data, res.status));
+    out.textContent = data.diff || JSON.stringify(data, null, 2);
+  } catch (err) {
+    out.textContent = `Hata: ${err.message}`;
+  }
 });
