@@ -3,157 +3,163 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ReqSense | Yapay Zeka Destekli Gereksinim Analizi</title>
+  <title>ReqSense Studio v2.0</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="navbar">
-    <div class="container nav-inner">
+  <div class="app-layout">
+    <!-- Sol Sabit Menü (Sidebar) -->
+    <aside class="sidebar">
       <div class="brand">
-        <span class="brand-badge">AI</span>
+        <div class="brand-logo">R</div>
         <div>
-          <h1>ReqSense</h1>
-          <p class="subtitle">Gereksinim (SRS) Doküman Analiz Platformu</p>
+          <div class="brand-title">ReqSense</div>
+          <div class="brand-sub">Studio v2.0</div>
         </div>
       </div>
-      <span id="status-badge" class="status-badge">Hazır</span>
-    </div>
-  </header>
 
-  <main class="container">
-    <!-- İlk Giriş Rehberi -->
-    <section class="card onboarding">
-      <h2>İlk kez mi kullanıyorsunuz? 3 adımda başlayın</h2>
-      <div class="steps-grid">
-        <div class="step">
-          <span class="step-num">1</span>
-          <div>
-            <strong>Doküman Yükle</strong>
-            <p>PDF veya DOCX formatındaki SRS / gereksinim belgenizi seçip yükleyin.</p>
-          </div>
-        </div>
-        <div class="step">
-          <span class="step-num">2</span>
-          <div>
-            <strong>Sekme / Analiz Seç</strong>
-            <p>Soru-cevap yapın veya soldaki analiz ekranları arasında geçiş yapın.</p>
-          </div>
-        </div>
-        <div class="step">
-          <span class="step-num">3</span>
-          <div>
-            <strong>Sonuçları Kaybetmeden İncele</strong>
-            <p>Her ekranın sonucu ayrı tutulur; sekmeler arası geçince silinmez.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div class="workspace">
-      <!-- Sol Panel: Belge Yükleme ve Ekran Seçimi -->
-      <section class="card upload-card">
-        <h2>1. Belge Yükleme</h2>
-        <p class="hint">Desteklenen formatlar: <strong>.pdf</strong>, <strong>.docx</strong></p>
-
-        <label class="file-drop" for="file-input">
-          <input type="file" id="file-input" accept=".pdf,.docx" multiple />
-          <span id="file-label">📁 Belge seçmek için dokunun veya sürükleyin</span>
-        </label>
-
-        <button id="upload-btn" class="btn btn-primary" type="button">
-          Belgeyi Yükle ve İndeksle
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="qa" type="button">
+          💬 Soru-Cevap Asistanı
         </button>
+        <button class="nav-item" data-tab="analyze" type="button">
+          🔗 İzlenebilirlik &amp; Eksikler
+        </button>
+        <button class="nav-item" data-tab="ieee830" type="button">
+          🛡️ IEEE 830 Kalite
+        </button>
+        <button class="nav-item" data-tab="bdd" type="button">
+          🧪 Gherkin (BDD) Test
+        </button>
+        <button class="nav-item" data-tab="diff" type="button">
+          🔄 Sürüm Kıyaslama
+        </button>
+      </nav>
 
-        <div id="upload-status" class="status-box hidden"></div>
+      <!-- Sol Alt: Şartname Yükleme -->
+      <div class="upload-box">
+        <div class="upload-title">📄 Şartname Yükle</div>
+        <input type="file" id="file-input" accept=".pdf,.docx" multiple />
+        <button id="upload-btn" class="btn-primary btn-full" type="button">
+          Belgeleri İndeksle
+        </button>
+        <div id="upload-status" class="upload-status">Henüz belge yüklenmedi.</div>
+      </div>
+    </aside>
 
-        <hr class="divider" />
+    <!-- Sağ Ana Ekran (Her Sekme Ayrı Sayfa Gibi Görünür) -->
+    <main class="main-content">
+      <!-- Sayfa 1: Soru-Cevap Asistanı -->
+      <section id="tab-qa" class="page active">
+        <header class="page-header">
+          <div>
+            <h1>Soru-Cevap Asistanı</h1>
+            <p class="page-desc">Yüklenen gereksinim belgeleri üzerinden kaynaklı ve hızlı yanıtlar alın.</p>
+          </div>
+          <span class="active-file-pill hidden">• Aktif: <strong class="active-file-name"></strong></span>
+        </header>
 
-        <h3>2. Ekranlar &amp; Analiz Araçları</h3>
-        <div class="quick-actions">
-          <button class="btn btn-nav active" data-tab="qa" type="button">
-            💬 Soru-Cevap (Sohbet)
-          </button>
-          <button class="btn btn-nav" data-tab="ieee830" data-endpoint="/ieee830" type="button">
-            ✅ IEEE 830 Kalite Kontrolü
-          </button>
-          <button class="btn btn-nav" data-tab="analyze" data-endpoint="/analyze" type="button">
-            🔗 İzlenebilirlik &amp; Boşluk Analizi
-          </button>
-          <button class="btn btn-nav" data-tab="bdd" data-endpoint="/bdd" type="button">
-            🧪 Gherkin / BDD Senaryoları
-          </button>
+        <div id="chat-box" class="panel-card chat-box">
+          <div class="msg msg-bot">
+            Merhaba! Sol alttan bir <strong>PDF</strong> veya <strong>DOCX</strong> şartname yükleyip <strong>Belgeleri İndeksle</strong> butonuna basın. Ardından aşağıdan soru sorabilirsiniz.
+          </div>
         </div>
+
+        <form id="ask-form" class="ask-form">
+          <textarea
+            id="question-input"
+            rows="2"
+            placeholder="Belge hakkında bir soru yazın..."
+            required
+          ></textarea>
+          <button id="ask-btn" class="btn-primary" type="submit">Gönder</button>
+        </form>
       </section>
 
-      <!-- Sağ Panel: Ayrı Ekranlar (Sekmeler) -->
-      <section class="card qa-card">
-        <!-- Ekran 1: Soru-Cevap -->
-        <div id="tab-qa" class="tab-panel active">
-          <h2>💬 Soru Sor ve Sonucu Gör</h2>
-          <div id="chat-box" class="chat-box">
-            <div class="msg msg-bot">
-              Merhaba! Önce sol taraftan (telefonda üst taraftan) bir <strong>PDF</strong> veya <strong>DOCX</strong> doküman yükleyin, ardından aşağıya sorunuzu yazıp gönderin.
-            </div>
+      <!-- Sayfa 2: İzlenebilirlik & Eksikler -->
+      <section id="tab-analyze" class="page">
+        <header class="page-header">
+          <div>
+            <h1>İzlenebilirlik &amp; Eksikler</h1>
+            <p class="page-desc">Kullanıcı ihtiyaçları ile sistem kuralları arasındaki bağları haritalandırır.</p>
           </div>
+          <span class="active-file-pill hidden">• Aktif: <strong class="active-file-name"></strong></span>
+        </header>
 
-          <form id="ask-form" class="ask-form">
-            <textarea
-              id="question-input"
-              rows="2"
-              placeholder="Örn: Sistemde kimlik doğrulama ile ilgili hangi gereksinimler var?"
-              required
-            ></textarea>
-            <button id="ask-btn" class="btn btn-primary" type="submit">
-              Gönder
-            </button>
-          </form>
+        <div class="page-actions">
+          <button id="btn-run-analyze" class="btn-primary" type="button">
+            🚀 İzlenebilirlik Analizini Çalıştır
+          </button>
         </div>
 
-        <!-- Ekran 2: IEEE 830 -->
-        <div id="tab-ieee830" class="tab-panel">
-          <div class="panel-header">
-            <h2>✅ IEEE 830 Kalite Kontrolü</h2>
-            <button class="btn btn-small btn-rerun" data-endpoint="/ieee830" data-tab="ieee830" type="button">
-              Yeniden Çalıştır
-            </button>
-          </div>
-          <div id="result-ieee830" class="result-box">
-            Henüz analiz çalıştırılmadı. Belge yükledikten sonra soldan bu sekmeye tıkladığınızda veya yukarıdaki "Yeniden Çalıştır" butonuna bastığınızda sonuç burada görünecektir.
-          </div>
-        </div>
-
-        <!-- Ekran 3: İzlenebilirlik -->
-        <div id="tab-analyze" class="tab-panel">
-          <div class="panel-header">
-            <h2>🔗 İzlenebilirlik &amp; Boşluk Analizi</h2>
-            <button class="btn btn-small btn-rerun" data-endpoint="/analyze" data-tab="analyze" type="button">
-              Yeniden Çalıştır
-            </button>
-          </div>
-          <div id="result-analyze" class="result-box">
-            Henüz analiz çalıştırılmadı. Belge yükledikten sonra sonuç burada görünecektir.
-          </div>
-        </div>
-
-        <!-- Ekran 4: Gherkin / BDD -->
-        <div id="tab-bdd" class="tab-panel">
-          <div class="panel-header">
-            <h2>🧪 Gherkin / BDD Senaryoları</h2>
-            <button class="btn btn-small btn-rerun" data-endpoint="/bdd" data-tab="bdd" type="button">
-              Yeniden Çalıştır
-            </button>
-          </div>
-          <div id="result-bdd" class="result-box">
-            Henüz analiz çalıştırılmadı. Belge yükledikten sonra test senaryoları burada görünecektir.
-          </div>
-        </div>
+        <div id="result-analyze" class="panel-card result-area"></div>
       </section>
-    </div>
-  </main>
 
-  <footer class="footer">
-    <p>ReqSense • FastAPI + Gemini AI</p>
-  </footer>
+      <!-- Sayfa 3: IEEE 830 Kalite -->
+      <section id="tab-ieee830" class="page">
+        <header class="page-header">
+          <div>
+            <h1>IEEE 830 Kalite Denetimi</h1>
+            <p class="page-desc">Ölçülemez, muğlak veya test edilemez gereksinim ifadelerini tespit eder.</p>
+          </div>
+          <span class="active-file-pill hidden">• Aktif: <strong class="active-file-name"></strong></span>
+        </header>
+
+        <div class="page-actions">
+          <button id="btn-run-ieee830" class="btn-primary" type="button">
+            🛡️ IEEE 830 Denetimini Başlat
+          </button>
+        </div>
+
+        <div id="result-ieee830" class="panel-card result-area"></div>
+      </section>
+
+      <!-- Sayfa 4: Gherkin (BDD) Test -->
+      <section id="tab-bdd" class="page">
+        <header class="page-header">
+          <div>
+            <h1>Gherkin (BDD) Test Senaryoları</h1>
+            <p class="page-desc">Sistem kuralları için Türkçe Given-When-Then test senaryoları üretir.</p>
+          </div>
+          <span class="active-file-pill hidden">• Aktif: <strong class="active-file-name"></strong></span>
+        </header>
+
+        <div class="page-actions bdd-controls">
+          <input
+            type="text"
+            id="bdd-target"
+            class="dark-input"
+            placeholder="Opsiyonel: Sadece belirli bir madde (örn: UR-01)"
+          />
+          <button id="btn-run-bdd" class="btn-primary" type="button">
+            🧪 Test Senaryoları Üret
+          </button>
+        </div>
+
+        <div id="result-bdd" class="panel-card result-area"></div>
+      </section>
+
+      <!-- Sayfa 5: Sürüm Kıyaslama -->
+      <section id="tab-diff" class="page">
+        <header class="page-header">
+          <div>
+            <h1>Sürüm Kıyaslama</h1>
+            <p class="page-desc">Eski (v1) ve yeni (v2) şartname belgeleri arasındaki farkları özetler.</p>
+          </div>
+          <span class="active-file-pill hidden">• Aktif: <strong class="active-file-name"></strong></span>
+        </header>
+
+        <div class="page-actions diff-controls">
+          <input type="file" id="diff-v2-input" accept=".pdf,.docx" class="dark-input" />
+          <button id="btn-run-diff" class="btn-primary" type="button">
+            🔄 Yeni Sürüm (v2) ile Kıyasla
+          </button>
+        </div>
+
+        <div id="result-diff" class="panel-card result-area"></div>
+      </section>
+    </main>
+  </div>
 
   <script src="script.js"></script>
 </body>
