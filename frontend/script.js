@@ -1,4 +1,4 @@
-const API_BASE = "[https://reqsense-web.onrender.com](https://reqsense-web.onrender.com)";
+const API_BASE = "https://reqsense-web.onrender.com";
 
 // Her cihaz/tarayıcı sekmesi için benzersiz oturum kimliği
 const SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`;
