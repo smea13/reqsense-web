@@ -12,7 +12,16 @@ const chatBox = document.getElementById("chat-box");
 const askForm = document.getElementById("ask-form");
 const questionInput = document.getElementById("question-input");
 const askBtn = document.getElementById("ask-btn");
-const quickBtns = document.querySelectorAll(".quick-btn");
+const navBtns = document.querySelectorAll(".btn-nav");
+const rerunBtns = document.querySelectorAll(".btn-rerun");
+const tabPanels = document.querySelectorAll(".tab-panel");
+
+// Hangi analizlerin daha önce çalıştırıldığını takip eder (tekrar geçince silinmesin, gereksiz istek atmasın)
+const loadedTabs = {
+  ieee830: false,
+  analyze: false,
+  bdd: false,
+};
 
 function showStatus(text, type = "info") {
   uploadStatus.textContent = text;
@@ -32,6 +41,15 @@ function formatError(data, status) {
   if (!data) return `Sunucu hatası (${status})`;
   if (typeof data.detail === "string") return data.detail;
   return JSON.stringify(data.detail || data);
+}
+
+function switchTab(tabName) {
+  navBtns.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabName);
+  });
+  tabPanels.forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+  });
 }
 
 fileInput.addEventListener("change", () => {
@@ -70,10 +88,15 @@ uploadBtn.addEventListener("click", async () => {
       throw new Error(formatError(data, res.status));
     }
 
+    // Yeni belge yüklendiğinde analiz sekmelerinin tekrar çalıştırılabilmesi için sıfırla
+    loadedTabs.ieee830 = false;
+    loadedTabs.analyze = false;
+    loadedTabs.bdd = false;
+
     const count = data.metrics?.chunks ? ` (${data.metrics.chunks} parça)` : "";
     showStatus(`${data.message || "Belgeler başarıyla indekslendi."}${count}`, "success");
     statusBadge.textContent = "Belge Hazır";
-    addMessage(`"${data.files.join(", ")}" yüklendi ve indekslendi. Artık soru sorabilir veya soldaki analiz butonlarını kullanabilirsiniz.`, "bot");
+    addMessage(`"${data.files.join(", ")}" yüklendi ve indekslendi. Artık soru sorabilir veya soldaki analiz ekranlarını açabilirsiniz.`, "bot");
   } catch (err) {
     showStatus(`Yükleme hatası: ${err.message}`, "error");
     statusBadge.textContent = "Hata";
@@ -112,15 +135,21 @@ async function sendQuestion(question) {
   }
 }
 
-async function runQuickEndpoint(endpoint, label, payload = {}) {
-  addMessage(label, "user");
-  const thinking = addMessage(`${label} çalışıyor, lütfen bekleyin...`, "bot");
+async function runAnalysisTab(tabName, endpoint) {
+  const resultBox = document.getElementById(`result-${tabName}`);
+  if (!resultBox) return;
+
+  resultBox.textContent = "Analiz ediliyor, lütfen bekleyin...";
+
+  const payload = endpoint === "/bdd"
+    ? { target: "", session_id: SESSION_ID }
+    : { session_id: SESSION_ID };
 
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, session_id: SESSION_ID }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
 
@@ -129,16 +158,16 @@ async function runQuickEndpoint(endpoint, label, payload = {}) {
     }
 
     if (endpoint === "/ieee830") {
-      thinking.textContent = data.report || JSON.stringify(data, null, 2);
+      resultBox.textContent = data.report || JSON.stringify(data, null, 2);
     } else if (endpoint === "/bdd") {
-      thinking.textContent = data.gherkin || JSON.stringify(data, null, 2);
+      resultBox.textContent = data.gherkin || JSON.stringify(data, null, 2);
     } else {
-      thinking.textContent = JSON.stringify(data, null, 2);
+      resultBox.textContent = JSON.stringify(data, null, 2);
     }
+
+    loadedTabs[tabName] = true;
   } catch (err) {
-    thinking.textContent = `Hata: ${err.message}`;
-  } finally {
-    chatBox.scrollTop = chatBox.scrollHeight;
+    resultBox.textContent = `Hata: ${err.message}`;
   }
 }
 
@@ -147,17 +176,24 @@ askForm.addEventListener("submit", (e) => {
   sendQuestion(questionInput.value);
 });
 
-quickBtns.forEach((btn) => {
+// Soldaki sekmelere tıklandığında ilgili ekranı aç, ilk kez açılıyorsa analizi başlat
+navBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
-    const text = btn.textContent.trim();
-    if (text.includes("IEEE 830")) {
-      runQuickEndpoint("/ieee830", text);
-    } else if (text.includes("İzlenebilirlik")) {
-      runQuickEndpoint("/analyze", text);
-    } else if (text.includes("Gherkin")) {
-      runQuickEndpoint("/bdd", text, { target: "" });
-    } else {
-      sendQuestion(btn.dataset.prompt || text);
+    const tabName = btn.dataset.tab;
+    const endpoint = btn.dataset.endpoint;
+    switchTab(tabName);
+
+    if (endpoint && !loadedTabs[tabName]) {
+      runAnalysisTab(tabName, endpoint);
     }
+  });
+});
+
+// "Yeniden Çalıştır" butonları
+rerunBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tabName = btn.dataset.tab;
+    const endpoint = btn.dataset.endpoint;
+    runAnalysisTab(tabName, endpoint);
   });
 });
