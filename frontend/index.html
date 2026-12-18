@@ -37,9 +37,13 @@
       </nav>
 
       <!-- Sol Alt: Şartname Yükleme -->
+     <!-- Sol Alt: Şartname Yükleme -->
       <div class="upload-box">
         <div class="upload-title">📄 Şartname Yükle</div>
-        <input type="file" id="file-input" accept=".pdf,.docx" multiple />
+        <label class="file-drop" for="file-input">
+          <input type="file" id="file-input" accept=".pdf,.docx" multiple />
+          <span id="file-label">📁 PDF veya DOCX seçmek için dokunun</span>
+        </label>
         <button id="upload-btn" class="btn-primary btn-full" type="button">
           Belgeleri İndeksle
         </button>
