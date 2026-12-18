@@ -6,6 +6,16 @@ const SESSION_ID = (crypto.randomUUID && crypto.randomUUID()) || `sess_${Date.no
 const navItems = document.querySelectorAll(".nav-item");
 const pages = document.querySelectorAll(".page");
 const fileInput = document.getElementById("file-input");
+const fileLabel = document.getElementById("file-label");
+
+fileInput.addEventListener("change", () => {
+  if (fileInput.files && fileInput.files.length > 0) {
+    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
+    fileLabel.textContent = `📄 Seçilen: ${names}`;
+  } else {
+    fileLabel.textContent = "📁 PDF veya DOCX seçmek için dokunun";
+  }
+});
 const uploadBtn = document.getElementById("upload-btn");
 const uploadStatus = document.getElementById("upload-status");
 const activePills = document.querySelectorAll(".active-file-pill");
