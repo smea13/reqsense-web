@@ -1,129 +1,114 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ReqSense Studio | AI Gereksinim Mühendisliği</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <title>ReqSense | Yapay Zeka Destekli Gereksinim Analizi</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- İnteraktif İzlenebilirlik Ağı için vis-network -->
-  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
 </head>
 <body>
-  <section class="onboarding-banner">
-  <h2>ReqSense ile Doküman Analizi</h2>
-  <p>Gereksinim (SRS) dokümanlarınızı yapay zeka ile saniyeler içinde analiz edin. İlk kez kullanıyorsanız şu 3 adımı izleyin:</p>
-  <div class="onboarding-steps">
-    <div class="step-card">
-      <strong>1. Belge Yükle</strong>
-      PDF veya DOCX formatındaki gereksinim dokümanınızı seçip yükleyin.
-    </div>
-    <div class="step-card">
-      <strong>2. Analiz Seç</strong>
-      Soru-cevap (RAG), izlenebilirlik, IEEE 830 kontrolü veya Gherkin testi seçin.
-    </div>
-    <div class="step-card">
-      <strong>3. Sonucu Al</strong>
-      İlk işlemde sunucunun uyanması 30–50 sn sürebilir, sonraki işlemler hızlıdır.
-    </div>
-  </div>
-</section>
-  <div class="app-layout">
-    <!-- Sol Menü -->
-    <aside class="sidebar">
+  <header class="navbar">
+    <div class="container nav-inner">
       <div class="brand">
-        <div class="brand-logo">R</div>
+        <span class="brand-badge">AI</span>
         <div>
-          <h2>ReqSense</h2>
-          <span>Studio v2.0</span>
+          <h1>ReqSense</h1>
+          <p class="subtitle">Gereksinim (SRS) Doküman Analiz Platformu</p>
         </div>
       </div>
+      <span id="status-badge" class="status-badge">Hazır</span>
+    </div>
+  </header>
 
-      <nav class="nav-menu">
-        <button class="nav-btn active" data-tab="qa">💬 Soru-Cevap Asistanı</button>
-        <button class="nav-btn" data-tab="trace">🕸️ İzlenebilirlik & Eksikler</button>
-        <button class="nav-btn" data-tab="ieee">🛡️ IEEE 830 Kalite</button>
-        <button class="nav-btn" data-tab="bdd">🧪 Gherkin (BDD) Test</button>
-        <button class="nav-btn" data-tab="diff">🔄 Sürüm Kıyaslama</button>
-      </nav>
-
-      <div class="upload-box">
-        <h4>📂 Şartname Yükle</h4>
-        <input type="file" id="fileInput" multiple accept=".pdf,.docx" />
-        <button id="uploadBtn" class="btn-primary full-width">Belgeleri İndeksle</button>
-        <p id="uploadStatus" class="status-text">Henüz belge yüklenmedi.</p>
+  <main class="container">
+    <!-- İlk Giriş Rehberi -->
+    <section class="card onboarding">
+      <h2>İlk kez mi kullanıyorsunuz? 3 adımda başlayın</h2>
+      <div class="steps-grid">
+        <div class="step">
+          <span class="step-num">1</span>
+          <div>
+            <strong>Doküman Yükle</strong>
+            <p>PDF veya DOCX formatındaki SRS / gereksinim belgenizi seçip yükleyin.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">2</span>
+          <div>
+            <strong>Analiz veya Soru Seç</strong>
+            <p>Belge hakkında soru sorun veya kalite/test analiz butonlarından birine basın.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">3</span>
+          <div>
+            <strong>Sonucu İncele</strong>
+            <p>İlk işlemde ücretsiz sunucunun uyanması 30–50 sn sürebilir, sonrası hızlıdır.</p>
+          </div>
+        </div>
       </div>
-    </aside>
+    </section>
 
-    <!-- Ana İçerik Alanı -->
-    <main class="main-content">
-      <header class="topbar">
-        <div>
-          <h1 id="pageTitle">Soru-Cevap Asistanı</h1>
-          <p id="pageSub">Şartname maddeleri hakkında sorular sorun; yanıtlar sayfa referanslarıyla doğrulanır.</p>
+    <div class="workspace">
+      <!-- Sol Panel: Belge Yükleme -->
+      <section class="card upload-card">
+        <h2>1. Belge Yükleme</h2>
+        <p class="hint">Desteklenen formatlar: <strong>.pdf</strong>, <strong>.docx</strong></p>
+
+        <label class="file-drop" for="file-input">
+          <input type="file" id="file-input" accept=".pdf,.docx" />
+          <span id="file-label">📁 Belge seçmek için dokunun veya sürükleyin</span>
+        </label>
+
+        <button id="upload-btn" class="btn btn-primary" type="button">
+          Belgeyi Yükle ve İndeksle
+        </button>
+
+        <div id="upload-status" class="status-box hidden"></div>
+
+        <hr class="divider" />
+
+        <h3>Hızlı Analiz Araçları</h3>
+        <div class="quick-actions">
+          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki gereksinimleri IEEE 830 kalite kriterlerine göre değerlendir ve eksik veya belirsiz noktaları listele.">
+            ✅ IEEE 830 Kalite Kontrolü
+          </button>
+          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki gereksinimler arasında izlenebilirlik (traceability) boşluklarını ve çelişkileri tespit et.">
+            🔗 İzlenebilirlik &amp; Boşluk Analizi
+          </button>
+          <button class="btn btn-secondary quick-btn" data-prompt="Bu dokümandaki ana fonksiyonel gereksinimler için Given-When-Then (Gherkin / BDD) test senaryoları yaz.">
+            🧪 Gherkin / BDD Senaryoları
+          </button>
         </div>
-        <div id="apiBadge" class="badge badge-wait">● Şartname Bekleniyor</div>
-      </header>
+      </section>
 
-      <!-- SEKME 1: SORU-CEVAP -->
-      <section id="tab-qa" class="tab-panel active">
-        <div id="chatBox" class="chat-box">
-          <div class="msg assistant">
-            Merhaba! Sol menüden bir şartname (PDF/DOCX) yükleyip <b>"Belgeleri İndeksle"</b> butonuna tıkladıktan sonra bana istediğin soruyu sorabilirsin.
+      <!-- Sağ Panel: Soru-Cevap ve Çıktı -->
+      <section class="card qa-card">
+        <h2>2. Soru Sor ve Sonucu Gör</h2>
+        <div id="chat-box" class="chat-box">
+          <div class="msg msg-bot">
+            Merhaba! Önce sol taraftan (telefonda üst taraftan) bir <strong>PDF</strong> veya <strong>DOCX</strong> doküman yükleyin, ardından aşağıya sorunuzu yazıp gönderin.
           </div>
         </div>
-        <div class="chat-input-area">
-          <input type="text" id="questionInput" placeholder="Şartname hakkında bir soru yazın (Örn: Hatalı giriş kuralları nelerdir?)" />
-          <button id="askBtn" class="btn-primary">Gönder</button>
-        </div>
-      </section>
 
-      <!-- SEKME 2: İZLENEBİLİRLİK AĞI -->
-      <section id="tab-trace" class="tab-panel">
-        <div class="panel-actions">
-          <button id="analyzeBtn" class="btn-primary">🚀 İzlenebilirlik Analizini Çalıştır</button>
-        </div>
-        <div id="kpiGrid" class="kpi-grid"></div>
-        <div id="networkGraph" class="graph-container"></div>
-        <div id="traceTables" class="table-container"></div>
+        <form id="ask-form" class="ask-form">
+          <textarea
+            id="question-input"
+            rows="2"
+            placeholder="Örn: Sistemde kimlik doğrulama ile ilgili hangi gereksinimler var?"
+            required
+          ></textarea>
+          <button id="ask-btn" class="btn btn-primary" type="submit">
+            Gönder
+          </button>
+        </form>
       </section>
+    </div>
+  </main>
 
-      <!-- SEKME 3: IEEE 830 KALİTE -->
-      <section id="tab-ieee" class="tab-panel">
-        <div class="panel-actions">
-          <button id="ieeeBtn" class="btn-primary">🔍 Muğlak ve Belirsiz İfadeleri Tara</button>
-        </div>
-        <div id="ieeeResult" class="result-card">Analiz başlatmak için yukarıdaki butona tıklayın.</div>
-      </section>
-
-      <!-- SEKME 4: GHERKIN (BDD) TEST -->
-      <section id="tab-bdd" class="tab-panel">
-        <div class="panel-actions inline-form">
-          <input type="text" id="bddTarget" placeholder="Madde kodu (Örn: SR-02) - Tümü için boş bırakın" />
-          <button id="bddBtn" class="btn-primary">⚙️ Test Senaryosu Üret</button>
-        </div>
-        <pre id="bddResult" class="code-card">Gherkin test senaryoları burada görünecek...</pre>
-      </section>
-
-      <!-- SEKME 5: SÜRÜM KIYASLAMA -->
-      <section id="tab-diff" class="tab-panel">
-        <div class="diff-inputs">
-          <div class="diff-box">
-            <label>Eski Sürüm (v1 - Boşsa aktif belge kullanılır)</label>
-            <input type="file" id="v1File" accept=".pdf,.docx" />
-          </div>
-          <div class="diff-box">
-            <label>Yeni Sürüm (v2 - Zorunlu)</label>
-            <input type="file" id="v2File" accept=".pdf,.docx" />
-          </div>
-        </div>
-        <button id="diffBtn" class="btn-primary">🔄 Farkları ve Etki Analizini Çıkar</button>
-        <div id="diffResult" class="result-card" style="margin-top: 1rem;">Sürüm karşılaştırma raporu burada görünecek.</div>
-      </section>
-    </main>
-  </div>
+  <footer class="footer">
+    <p>ReqSense • FastAPI + Gemini AI</p>
+  </footer>
 
   <script src="script.js"></script>
 </body>
