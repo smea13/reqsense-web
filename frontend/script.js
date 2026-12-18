@@ -7,15 +7,6 @@ const navItems = document.querySelectorAll(".nav-item");
 const pages = document.querySelectorAll(".page");
 const fileInput = document.getElementById("file-input");
 const fileLabel = document.getElementById("file-label");
-
-fileInput.addEventListener("change", () => {
-  if (fileInput.files && fileInput.files.length > 0) {
-    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
-    fileLabel.textContent = `📄 Seçilen: ${names}`;
-  } else {
-    fileLabel.textContent = "📁 PDF veya DOCX seçmek için dokunun";
-  }
-});
 const uploadBtn = document.getElementById("upload-btn");
 const uploadStatus = document.getElementById("upload-status");
 const activePills = document.querySelectorAll(".active-file-pill");
@@ -45,6 +36,18 @@ function addMessage(text, sender = "bot") {
   chatBox.scrollTop = chatBox.scrollHeight;
   return div;
 }
+
+// Dosya seçildiğinde doğrudan kesik çizgili kutunun içinde göster
+fileInput.addEventListener("change", () => {
+  if (fileInput.files && fileInput.files.length > 0) {
+    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
+    fileLabel.textContent = `📄 ${names}`;
+    fileLabel.style.color = "#f1f5f9";
+  } else {
+    fileLabel.textContent = "📁 PDF veya DOCX seçmek için dokunun";
+    fileLabel.style.color = "";
+  }
+});
 
 // Sayfa geçişi (içerikler silinmez, olduğu gibi kalır)
 navItems.forEach((btn) => {
@@ -86,6 +89,11 @@ uploadBtn.addEventListener("click", async () => {
 
     const label = data.files.join(", ");
     setActiveFile(label);
+
+    // Kutu içinde doğrudan yüklenen belgenin adını yeşil göster
+    fileLabel.textContent = `✅ ${label}`;
+    fileLabel.style.color = "#34d399";
+
     const info = `${data.metrics?.files || 1} belge hazır (${data.metrics?.chunks || 0} parça, ${data.metrics?.index_time || 0} sn)`;
     uploadStatus.textContent = `✅ ${info}`;
     uploadStatus.className = "upload-status success";
