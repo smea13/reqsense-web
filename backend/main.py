@@ -269,3 +269,27 @@ def generate_bdd(req: BDDRequest):
     prompt = f"""{target_text} Türkçe **Gherkin (BDD)** formatında (Özellik, Senaryo, Diyelim ki, Eğer, O zaman) pozitif ve negatif test senaryoları üret.
 Belge: {session['full_text'][:25000]}"""
     return {"gherkin": clean_response(llm.invoke(prompt).content)}
+    @app.post("/diff")
+async def compare_versions(
+    v2: UploadFile = File(...),
+    v1: Optional[UploadFile] = File(None),
+    session_id: str = Form("default")
+):
+    session = get_session(session_id)
+    v1_text = session["full_text"]
+    if v1:
+        pages_v1 = extract_pages_from_bytes(await v1.read(), v1.filename)
+        v1_text = "\n".join([p["text"] for p in pages_v1])
+    if not v1_text:
+        raise HTTPException(status_code=400, detail="Karşılaştırılacak v1 belgesi bulunamadı.")
+    pages_v2 = extract_pages_from_bytes(await v2.read(), v2.filename)
+    v2_text = "\n".join([p["text"] for p in pages_v2])
+    prompt = f"""Eski (v1) ve Yeni (v2) şartname belgelerini karşılaştır ve 3 net başlıkta özetle:
+1. **Eklenen / Çıkarılan Maddeler**
+2. **Değişen Kurallar (Eski -> Yeni)**
+3. **Etkilenen Ekran ve Testler**
+--- v1 ---
+{v1_text[:15000]}
+--- v2 ---
+{v2_text[:15000]}"""
+    return {"diff": clean_response(llm.invoke(prompt).content)}
