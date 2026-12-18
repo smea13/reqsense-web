@@ -25,27 +25,36 @@ function addMessage(text, sender = "bot") {
   return div;
 }
 
+function formatError(data, status) {
+  if (!data) return `Sunucu hatası (${status})`;
+  if (typeof data.detail === "string") return data.detail;
+  return JSON.stringify(data.detail || data);
+}
+
 fileInput.addEventListener("change", () => {
-  if (fileInput.files && fileInput.files[0]) {
-    fileLabel.textContent = `📄 Seçilen: ${fileInput.files[0].name}`;
+  if (fileInput.files && fileInput.files.length > 0) {
+    const names = Array.from(fileInput.files).map((f) => f.name).join(", ");
+    fileLabel.textContent = `📄 Seçilen: ${names}`;
   } else {
     fileLabel.textContent = "📁 Belge seçmek için dokunun veya sürükleyin";
   }
 });
 
 uploadBtn.addEventListener("click", async () => {
-  const file = fileInput.files && fileInput.files[0];
-  if (!file) {
+  if (!fileInput.files || fileInput.files.length === 0) {
     showStatus("Lütfen önce bir PDF veya DOCX dosyası seçin.", "error");
     return;
   }
 
   const formData = new FormData();
-  formData.append("file", file);
+  for (const file of fileInput.files) {
+    // Backend 'files' (çoğul) bekliyor
+    formData.append("files", file);
+  }
 
   uploadBtn.disabled = true;
   statusBadge.textContent = "Yükleniyor...";
-  showStatus("Belge yükleniyor... İlk işlemde sunucunun uyanması 30–50 sn sürebilir.", "info");
+  showStatus("Belge yükleniyor ve indeksleniyor... İlk işlemde sunucunun uyanması 30–50 sn sürebilir.", "info");
 
   try {
     const res = await fetch(`${API_BASE}/upload`, {
@@ -55,12 +64,13 @@ uploadBtn.addEventListener("click", async () => {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      throw new Error(data.detail || `Sunucu hatası (${res.status})`);
+      throw new Error(formatError(data, res.status));
     }
 
-    showStatus(data.message || "Belge başarıyla yüklendi! Artık soru sorabilirsiniz.", "success");
+    const count = data.metrics?.chunks ? ` (${data.metrics.chunks} parça)` : "";
+    showStatus(`${data.message || "Belgeler başarıyla indekslendi."}${count}`, "success");
     statusBadge.textContent = "Belge Hazır";
-    addMessage(`"${file.name}" yüklendi ve indekslendi. Şimdi soru sorabilir veya soldaki hızlı analiz butonlarını kullanabilirsiniz.`, "bot");
+    addMessage(`"${data.files.join(", ")}" yüklendi ve indekslendi. Artık soru sorabilir veya soldaki analiz butonlarını kullanabilirsiniz.`, "bot");
   } catch (err) {
     showStatus(`Yükleme hatası: ${err.message}`, "error");
     statusBadge.textContent = "Hata";
@@ -82,19 +92,54 @@ async function sendQuestion(question) {
     const res = await fetch(`${API_BASE}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q }),
+      // Backend 'query' alanı bekliyor
+      body: JSON.stringify({ query: q, history: "" }),
     });
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      throw new Error(data.detail || `Sunucu hatası (${res.status})`);
+      throw new Error(formatError(data, res.status));
     }
 
-    thinking.textContent = data.answer || data.response || JSON.stringify(data, null, 2);
+    thinking.textContent = data.answer || JSON.stringify(data, null, 2);
   } catch (err) {
     thinking.textContent = `Hata: ${err.message}`;
   } finally {
     askBtn.disabled = false;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
+
+async function runQuickEndpoint(endpoint, label, payload = null) {
+  addMessage(label, "user");
+  const thinking = addMessage(`${label} çalışıyor, lütfen bekleyin...`, "bot");
+
+  try {
+    const options = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    };
+    if (payload) {
+      options.body = JSON.stringify(payload);
+    }
+
+    const res = await fetch(`${API_BASE}${endpoint}`, options);
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      throw new Error(formatError(data, res.status));
+    }
+
+    if (endpoint === "/ieee830") {
+      thinking.textContent = data.report || JSON.stringify(data, null, 2);
+    } else if (endpoint === "/bdd") {
+      thinking.textContent = data.gherkin || JSON.stringify(data, null, 2);
+    } else {
+      thinking.textContent = JSON.stringify(data, null, 2);
+    }
+  } catch (err) {
+    thinking.textContent = `Hata: ${err.message}`;
+  } finally {
     chatBox.scrollTop = chatBox.scrollHeight;
   }
 }
@@ -106,6 +151,15 @@ askForm.addEventListener("submit", (e) => {
 
 quickBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
-    sendQuestion(btn.dataset.prompt);
+    const text = btn.textContent.trim();
+    if (text.includes("IEEE 830")) {
+      runQuickEndpoint("/ieee830", text);
+    } else if (text.includes("İzlenebilirlik")) {
+      runQuickEndpoint("/analyze", text);
+    } else if (text.includes("Gherkin")) {
+      runQuickEndpoint("/bdd", text, { target: "" });
+    } else {
+      sendQuestion(btn.dataset.prompt || text);
+    }
   });
 });
