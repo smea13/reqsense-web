@@ -270,7 +270,7 @@ def generate_bdd(req: BDDRequest):
     prompt = f"""{target_text} Türkçe **Gherkin (BDD)** formatında (Özellik, Senaryo, Diyelim ki, Eğer, O zaman) pozitif ve negatif test senaryoları üret.
 Belge: {session['full_text'][:25000]}"""
     return {"gherkin": clean_response(llm.invoke(prompt).content)}
-    @app.post("/diff")
+@app.post("/diff")
 async def compare_versions(
     v2: UploadFile = File(...),
     v1: Optional[UploadFile] = File(None),
