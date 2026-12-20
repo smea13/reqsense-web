@@ -6,6 +6,7 @@ import time
 import uuid
 import docx
 import pymupdf
+from typing import Optional
 from typing import List, Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
